@@ -29,13 +29,11 @@ from classification import (
 
 st.set_page_config(
     page_title="DIY Student Expense Cluster",
-    page_icon="💰",
+    page_icon="📊",
     layout="centered",
 )
 
-# ============================================================
-# POLISH UI — EMERALD & DEEP SLATE (STRUKTUR TETAP SAMA)
-# ============================================================
+# CSS minimal & natural (aman untuk dark mode maupun light mode)
 st.markdown(
     """
     <style>
@@ -48,181 +46,85 @@ st.markdown(
         display: none !important;
     }
 
-    /* Ruang atas/bawah lebih proporsional */
     .block-container {
-        padding-top: 2rem !important;
+        padding-top: 2.2rem !important;
         padding-bottom: 3rem !important;
-        max-width: 820px;
+        max-width: 800px;
     }
 
-    /* Hero Banner */
-    .hero-card {
-        background: linear-gradient(135deg, #064e3b 0%, #0f172a 60%, #111827 100%);
-        border: 1px solid rgba(52, 211, 153, 0.30);
-        border-radius: 18px;
-        padding: 28px 30px;
-        margin-bottom: 22px;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    /* Tipografi judul halaman lebih rapi */
+    h1 {
+        letter-spacing: -0.02em;
+        margin-bottom: 0.25rem !important;
     }
-    .hero-badge {
+    h2 {
+        letter-spacing: -0.015em;
+        font-size: 1.38rem !important;
+        margin-top: 0.6rem !important;
+    }
+    h3 {
+        font-size: 1.12rem !important;
+    }
+
+    /* Container kartu yang halus & adaptif tema */
+    [data-testid="stVerticalBlockBorderWrapper"] {
+        border-radius: 12px !important;
+        border-color: rgba(128, 128, 128, 0.24) !important;
+    }
+
+    /* Label cluster sederhana (muted) */
+    .tag {
         display: inline-block;
-        background: rgba(16, 185, 129, 0.16);
-        color: #6ee7b7;
-        border: 1px solid rgba(52, 211, 153, 0.38);
-        border-radius: 999px;
-        padding: 4px 12px;
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        margin-bottom: 10px;
-    }
-    .hero-title {
-        font-size: 2rem;
-        font-weight: 800;
-        color: #f8fafc;
-        margin: 0 0 6px 0;
-        line-height: 1.2;
-    }
-    .hero-subtitle {
-        font-size: 1.05rem;
+        font-size: 0.78rem;
         font-weight: 600;
-        color: #a7f3d0;
-        margin: 0 0 10px 0;
-    }
-    .hero-desc {
-        font-size: 0.94rem;
-        color: #cbd5e1;
-        line-height: 1.55;
-        margin: 0;
-    }
-
-    /* Header mini untuk Halaman Formulir */
-    .form-hero {
-        background: linear-gradient(135deg, #064e3b 0%, #0f172a 70%);
-        border: 1px solid rgba(52, 211, 153, 0.26);
-        border-radius: 16px;
-        padding: 20px 24px;
-        margin-bottom: 16px;
-    }
-    .form-hero-title {
-        font-size: 1.65rem;
-        font-weight: 800;
-        color: #f8fafc;
-        margin: 0 0 4px 0;
-    }
-    .form-hero-sub {
-        font-size: 0.9rem;
-        color: #cbd5e1;
-        margin: 0;
-    }
-
-    /* Kartu metrik K-Means */
-    .stat-card {
-        background: rgba(15, 23, 42, 0.78);
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-top: 3px solid var(--accent, #10b981);
-        border-radius: 12px;
-        padding: 14px 16px;
-        margin-bottom: 10px;
-    }
-    .stat-label {
-        font-size: 0.74rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: #94a3b8;
-    }
-    .stat-value {
-        font-size: 1.42rem;
-        font-weight: 800;
-        color: #f8fafc;
-        margin-top: 4px;
-    }
-
-    /* Pill label Cluster / Kategori */
-    .pill {
-        display: inline-block;
-        padding: 3px 10px;
+        padding: 2px 10px;
         border-radius: 999px;
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: #f8fafc;
-        margin-bottom: 6px;
-    }
-
-    /* Kartu Hasil Analisis (bersebelahan) */
-    .result-box {
-        background: rgba(15, 23, 42, 0.85);
-        border: 1px solid rgba(148, 163, 184, 0.20);
-        border-left: 4px solid var(--accent, #10b981);
-        border-radius: 14px;
-        padding: 16px 18px;
-        height: 100%;
-    }
-    .result-kicker {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #94a3b8;
         margin-bottom: 4px;
     }
-    .result-title {
-        font-size: 1.25rem;
-        font-weight: 800;
-        color: #f8fafc;
-        margin: 0 0 6px 0;
-        line-height: 1.25;
-    }
-    .result-sub {
-        font-size: 0.86rem;
-        color: #cbd5e1;
-        margin: 0;
-    }
+    .tag-low  { background: rgba(16, 185, 129, 0.14); color: #10b981; }
+    .tag-mid  { background: rgba(59, 130, 246, 0.14); color: #3b82f6; }
+    .tag-high { background: rgba(245, 158, 11, 0.16); color: #d97706; }
 
-    /* Radio button horizontal agar tampil seperti pill modern */
+    /* Radio button horizontal lebih lega */
     div[data-testid="stRadio"] > div[role="radiogroup"] {
-        gap: 12px;
-        margin-top: 4px;
-    }
-    div[data-testid="stRadio"] > div[role="radiogroup"] label {
-        background: rgba(30, 41, 59, 0.55);
-        border: 1px solid rgba(148, 163, 184, 0.26);
-        border-radius: 10px;
-        padding: 8px 16px;
-        transition: all 0.15s ease;
-    }
-    div[data-testid="stRadio"] > div[role="radiogroup"] label:hover {
-        border-color: rgba(16, 185, 129, 0.7);
-        background: rgba(16, 185, 129, 0.10);
+        gap: 14px;
+        padding-top: 4px;
+        padding-bottom: 2px;
     }
 
-    /* Border container lebih halus */
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        border-radius: 14px !important;
-        border-color: rgba(148, 163, 184, 0.22) !important;
-        background: rgba(15, 23, 42, 0.32);
-    }
-
-    /* Tombol utama Emerald */
+    /* Tombol utama tenang & rapi */
     div.stButton > button[kind="primary"] {
-        background: linear-gradient(90deg, #10b981 0%, #059669 100%) !important;
-        border: none !important;
-        color: #ecfdf5 !important;
-        font-weight: 700 !important;
-        border-radius: 12px !important;
-        padding: 0.65rem 1.2rem !important;
-        box-shadow: 0 6px 18px rgba(16, 185, 129, 0.22);
-        transition: transform 0.1s ease, filter 0.15s ease;
+        border-radius: 10px !important;
+        font-weight: 600 !important;
+        padding: 0.58rem 1.1rem !important;
     }
-    div.stButton > button[kind="primary"]:hover {
-        filter: brightness(1.06);
-        color: #ffffff !important;
+    div.stButton > button[kind="secondary"] {
+        border-radius: 10px !important;
     }
 
-    /* Accent radio / input focus */
-    input:focus {
-        border-color: #10b981 !important;
+    /* Aksen tipis kiri untuk kotak hasil */
+    .res-wrap {
+        border: 1px solid rgba(128, 128, 128, 0.24);
+        border-left-width: 4px;
+        border-radius: 12px;
+        padding: 15px 17px;
+        height: 100%;
+    }
+    .res-label {
+        font-size: 0.78rem;
+        opacity: 0.72;
+        margin-bottom: 4px;
+    }
+    .res-value {
+        font-size: 1.2rem;
+        font-weight: 700;
+        line-height: 1.3;
+        margin-bottom: 4px;
+    }
+    .res-note {
+        font-size: 0.85rem;
+        opacity: 0.8;
+        margin: 0;
     }
     </style>
     """,
@@ -237,25 +139,28 @@ SBHM_MEAN = 2_966_514
 CLUSTER_INFO = {
     0: (
         "Pengeluaran Relatif Rendah",
+        "tag-low",
         "#10b981",
         "Pola belanja Anda berada di bawah rata-rata SBHM DIY 2024. Pertahankan alokasi hemat dan sisihkan selisihnya untuk tabungan atau dana darurat.",
     ),
     1: (
         "Pengeluaran Menengah",
-        "#0ea5e9",
+        "tag-mid",
+        "#3b82f6",
         "Pola belanja Anda sejalan dengan rata-rata mahasiswa DIY (SBHM 2024: Rp2.966.514/bulan). Pantau pos terbesar seperti makan dan gaya hidup agar tetap terkendali.",
     ),
     2: (
         "Pengeluaran Relatif Tinggi",
-        "#f59e0b",
+        "tag-high",
+        "#d97706",
         "Pola belanja Anda berada jauh di atas rata-rata SBHM DIY 2024. Evaluasi pos gaya hidup/hiburan dan makan di luar jika ingin menghemat anggaran bulanan.",
     ),
 }
 
 CLASS_COLOR = {
     "Rendah": "#10b981",
-    "Sedang": "#0ea5e9",
-    "Tinggi": "#f59e0b",
+    "Sedang": "#3b82f6",
+    "Tinggi": "#d97706",
 }
 
 HIBURAN_MAP = {
@@ -275,18 +180,6 @@ BELANJA_MAP = {
 
 def fmt_rp(angka: float) -> str:
     return f"Rp{angka:,.0f}".replace(",", ".")
-
-
-def render_stat(label: str, value: str, accent: str = "#10b981"):
-    st.markdown(
-        f"""
-        <div class="stat-card" style="--accent:{accent};">
-            <div class="stat-label">{label}</div>
-            <div class="stat-value">{value}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
 
 
 @st.cache_data
@@ -360,58 +253,40 @@ km_sil_txt = f"{MODEL['silhouette']:.4f}".replace(".", ",")
 # HALAMAN 1: BERANDA
 # ============================================================
 if st.session_state.page == "home":
-    st.markdown(
-        """
-        <div class="hero-card">
-            <div class="hero-badge">SBHM DIY 2024 &middot; K-MEANS + GNB vs LINEAR SVM</div>
-            <div class="hero-title">💰 DIY Student Expense Cluster</div>
-            <div class="hero-subtitle">Pengelompokan &amp; Prediksi Pengeluaran Bulanan Mahasiswa DIY</div>
-            <p class="hero-desc">
-                Sistem berbasis <em>Machine Learning</em> untuk mengelompokkan pola pengeluaran bulanan mahasiswa
-                (<strong>Relatif Rendah</strong>, <strong>Menengah</strong>, atau <strong>Relatif Tinggi</strong>)
-                dengan <strong>K-Means Clustering</strong> dan memprediksi kategori pengeluaran menggunakan
-                <strong>Linear SVM</strong> vs <strong>Gaussian Naive Bayes</strong>.
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    st.title("DIY Student Expense Cluster")
+    st.caption("Pengelompokan & Prediksi Pengeluaran Bulanan Mahasiswa DIY · Acuan SBHM 2024")
+    st.write(
+        "Aplikasi *Machine Learning* untuk mengelompokkan pola pengeluaran bulanan mahasiswa "
+        "(**Relatif Rendah**, **Menengah**, atau **Relatif Tinggi**) dengan **K-Means Clustering** "
+        "dan memprediksi kategori pengeluaran menggunakan **Linear SVM** vs **Gaussian Naive Bayes**."
     )
+    st.divider()
 
     st.header("1. Analisis K-Means Clustering (Unsupervised)")
     st.write(
-        "Algoritma **K-Means Clustering** (*Unsupervised Learning* dengan inisialisasi **K-Means++** "
-        "dan standardisasi *StandardScaler*) membentuk **3 segmen pengeluaran** dari **1.000 data sintetis** "
-        "yang rata-rata delapan komponennya dikalibrasi terhadap **SBHM DIY 2024** (Bank Indonesia, Februari 2025)."
+        "Algoritma **K-Means Clustering** (*K-Means++* dan standardisasi *StandardScaler*) membentuk "
+        "**3 segmen pengeluaran** dari **1.000 data sintetis** yang rata-rata delapan komponennya "
+        "dikalibrasi terhadap **SBHM DIY 2024** (Bank Indonesia, Februari 2025)."
     )
 
-    c1, c2 = st.columns(2)
-    with c1:
-        render_stat("Algoritma", "K-Means (k = 3)", "#10b981")
-    with c2:
-        render_stat("Jumlah Fitur", "8 Pos Biaya", "#0ea5e9")
-
-    c3, c4 = st.columns(2)
-    with c3:
-        render_stat("Silhouette Score (k = 3)", km_sil_txt, "#a855f7")
-    with c4:
-        render_stat("Rata-rata SBHM 2024", fmt_rp(SBHM_MEAN), "#f59e0b")
+    m_col = st.columns(4)
+    m_col[0].metric("Algoritma", "K-Means (k=3)")
+    m_col[1].metric("Jumlah Fitur", "8 Pos")
+    m_col[2].metric("Silhouette (k=3)", km_sil_txt)
+    m_col[3].metric("Rata-rata SBHM", fmt_rp(SBHM_MEAN))
 
     st.caption(
-        f"Metrik evaluasi aktual pada {MODEL['n_data']} data sintetis "
-        f"(Davies-Bouldin Index: {MODEL['db']:.4f}, Inertia: {MODEL['inertia']:.2f}). "
-        "Pada uji k = 2 s.d. 8, Silhouette tertinggi tercatat pada k = 2 (0,2475)."
+        f"Evaluasi pada {MODEL['n_data']} data sintetis · Davies-Bouldin Index: {MODEL['db']:.4f} · "
+        f"Inertia: {MODEL['inertia']:.2f}. Pada uji k = 2 s.d. 8, Silhouette tertinggi di k = 2 (0,2475)."
     )
 
     prof_cols = st.columns(3)
     for i, c in enumerate(range(3)):
         prof = MODEL["profiles"][c]
-        label_c, color_c, _ = CLUSTER_INFO[c]
+        label_c, tag_cls, _, _ = CLUSTER_INFO[c]
         with prof_cols[i]:
             with st.container(border=True):
-                st.markdown(
-                    f'<span class="pill" style="background:{color_c};">Cluster {c}</span>',
-                    unsafe_allow_html=True,
-                )
+                st.markdown(f'<span class="tag {tag_cls}">Cluster {c}</span>', unsafe_allow_html=True)
                 st.caption(label_c)
                 st.metric("Rata-rata", fmt_rp(prof["mean_total"]))
                 st.caption(f"{prof['count']} mahasiswa")
@@ -428,8 +303,8 @@ if st.session_state.page == "home":
     st.header("2. Perbandingan Klasifikasi (Supervised)")
     gm, sm = CLS["gnb_metrics"], CLS["svm_metrics"]
     st.write(
-        "Evaluasi menggunakan **3 fitur terbesar** (*Makan & Minum*, *Gaya Hidup & Hiburan*, *Sewa Kos / Kontrakan*) "
-        "agar bebas *data leakage*, dengan split *Stratified* **80:20** "
+        "Pengujian memakai **3 fitur terbesar** (*Makan & Minum*, *Gaya Hidup & Hiburan*, *Sewa Kos / Kontrakan*) "
+        "agar bebas *data leakage*, dengan pembagian *Stratified* **80:20** "
         f"(`Train = {CLS['n_train']}`, `Test = {CLS['n_test']}`)."
     )
     st.dataframe(
@@ -475,24 +350,23 @@ if st.session_state.page == "home":
                 use_container_width=True,
             )
 
+    st.divider()
     st.header("Alur Penggunaan")
-    with st.container(border=True):
-        st.markdown(
-            "1. Tekan tombol **Mulai Cek Pengeluaran** di bawah ini.\n"
-            "2. Pilih algoritma klasifikasi (**Linear SVM** atau **Gaussian Naive Bayes**).\n"
-            "3. Lengkapi **3 bagian formulir** (Informasi Keuangan, Aktivitas Perkuliahan, dan Kebiasaan Sehari-hari).\n"
-            "4. Tekan **Prediksi Sekarang** untuk melihat hasil **K-Means Clustering**, prediksi klasifikasi, sisa uang saku, grafik perbandingan 8 komponen, dan posisi Anda di cluster."
-        )
+    st.markdown(
+        "1. Tekan tombol **Mulai Cek Pengeluaran** di bawah ini.\n"
+        "2. Pilih algoritma klasifikasi (**Linear SVM** atau **Gaussian Naive Bayes**).\n"
+        "3. Lengkapi **3 bagian formulir** (Informasi Keuangan, Aktivitas Perkuliahan, dan Kebiasaan Sehari-hari).\n"
+        "4. Tekan **Prediksi Sekarang** untuk melihat hasil **K-Means Clustering**, prediksi klasifikasi, sisa uang saku, grafik perbandingan 8 komponen, dan posisi Anda di cluster."
+    )
 
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
     if st.button("Mulai Cek Pengeluaran", type="primary", use_container_width=True):
         st.session_state.page = "form"
         st.rerun()
 
-    st.divider()
     st.caption(
-        "Catatan: Aplikasi ini menggunakan dataset sintetis berbasis statistik agregat SBHM DIY 2024 "
-        "untuk keperluan pembelajaran Machine Learning, bukan penilaian finansial resmi."
+        "Catatan: Dataset sintetis berbasis statistik agregat SBHM DIY 2024 untuk keperluan "
+        "pembelajaran Machine Learning, bukan penilaian finansial resmi."
     )
 
 
@@ -500,15 +374,8 @@ if st.session_state.page == "home":
 # HALAMAN 2: PILIH ALGORITMA + FORMULIR 3 KARTU (A, B, C) & HASIL
 # ============================================================
 else:
-    st.markdown(
-        """
-        <div class="form-hero">
-            <div class="form-hero-title">💰 DIY Student Expense Cluster</div>
-            <p class="form-hero-sub">K-Means Clustering + Pilihan Algoritma Klasifikasi (Linear SVM vs Gaussian Naive Bayes)</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    st.title("DIY Student Expense Cluster")
+    st.caption("K-Means Clustering + Pilihan Algoritma Klasifikasi (Linear SVM vs Gaussian Naive Bayes)")
 
     if st.button("← Kembali ke Beranda"):
         st.session_state.page = "home"
@@ -516,7 +383,7 @@ else:
 
     st.divider()
 
-    st.header("📋 Formulir Prediksi")
+    st.header("Formulir Prediksi")
     st.write("Lengkapi profil keuangan, aktivitas kuliah, dan kebiasaan sehari-hari Anda.")
 
     # --- PILIH ALGORITMA KLASIFIKASI (DI ATAS BAGIAN A) ---
@@ -651,7 +518,7 @@ else:
             placeholder="0 jika tidak ada",
         )
 
-    st.markdown("<div style='height:6px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:4px;'></div>", unsafe_allow_html=True)
     submitted = st.button("Prediksi Sekarang", type="primary", use_container_width=True)
 
     if submitted:
@@ -714,22 +581,21 @@ else:
             total_user = sum(x_raw)
             selisih_sbhm = total_user - SBHM_MEAN
             sisa_uang = float(pemasukan_rp) - total_user
-            label_cluster, km_color, saran = CLUSTER_INFO[pred_cluster]
+            label_cluster, _, km_color, saran = CLUSTER_INFO[pred_cluster]
             cls_color = CLASS_COLOR[pred_cls]
 
             judul_periode = f" ({label_periode.strip()})" if label_periode.strip() else ""
             st.divider()
             st.subheader(f"Hasil Analisis{judul_periode}")
 
-            # 2 Kartu hasil berdampingan dengan aksen warna kiri
             res1, res2 = st.columns(2)
             with res1:
                 st.markdown(
                     f"""
-                    <div class="result-box" style="--accent:{km_color};">
-                        <div class="result-kicker">K-Means Clustering (8 Pos)</div>
-                        <div class="result-title">Cluster {pred_cluster} — {label_cluster}</div>
-                        <p class="result-sub">Rata-rata Cluster {pred_cluster}: <strong>{fmt_rp(MODEL['profiles'][pred_cluster]['mean_total'])}</strong></p>
+                    <div class="res-wrap" style="border-left-color:{km_color};">
+                        <div class="res-label">K-Means Clustering (8 Pos Biaya)</div>
+                        <div class="res-value">Cluster {pred_cluster} — {label_cluster}</div>
+                        <p class="res-note">Rata-rata Cluster {pred_cluster}: {fmt_rp(MODEL['profiles'][pred_cluster]['mean_total'])}</p>
                     </div>
                     """,
                     unsafe_allow_html=True,
@@ -737,27 +603,23 @@ else:
             with res2:
                 st.markdown(
                     f"""
-                    <div class="result-box" style="--accent:{cls_color};">
-                        <div class="result-kicker">Prediksi {cls_name} (Akurasi {cls_acc})</div>
-                        <div class="result-title">Kategori: {pred_cls}</div>
-                        <p class="result-sub">Pembanding — SVM: <strong>{pred_svm_lbl}</strong> &middot; GNB: <strong>{pred_gnb_lbl}</strong></p>
+                    <div class="res-wrap" style="border-left-color:{cls_color};">
+                        <div class="res-label">Prediksi {cls_name} (Akurasi {cls_acc})</div>
+                        <div class="res-value">Kategori: {pred_cls}</div>
+                        <p class="res-note">Pembanding — SVM: {pred_svm_lbl} · GNB: {pred_gnb_lbl}</p>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
 
-            st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+            st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
             m1, m2, m3 = st.columns(3)
-            with m1:
-                render_stat("Estimasi Total / Bulan", fmt_rp(total_user), "#10b981")
-            with m2:
-                render_stat("Rata-rata Cluster", fmt_rp(MODEL["profiles"][pred_cluster]["mean_total"]), "#0ea5e9")
-            with m3:
-                render_stat(
-                    "Selisih vs SBHM 2024",
-                    f"{'+' if selisih_sbhm >= 0 else '-'}{fmt_rp(abs(selisih_sbhm))}",
-                    "#f59e0b" if selisih_sbhm > 0 else "#10b981",
-                )
+            m1.metric("Estimasi Total / Bulan", fmt_rp(total_user))
+            m2.metric("Rata-rata Cluster", fmt_rp(MODEL["profiles"][pred_cluster]["mean_total"]))
+            m3.metric(
+                "Selisih vs SBHM 2024",
+                f"{'+' if selisih_sbhm >= 0 else '-'}{fmt_rp(abs(selisih_sbhm))}",
+            )
 
             if sisa_uang >= 0:
                 st.success(f"Estimasi **sisa uang saku**: **{fmt_rp(sisa_uang)}** / bulan dari pemasukan {fmt_rp(pemasukan_rp)}.")
