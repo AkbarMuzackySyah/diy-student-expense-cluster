@@ -31,7 +31,8 @@ st.markdown(
     button.step-up,
     button.step-down,
     [data-testid="stNumberInputStepUp"],
-    [data-testid="stNumberInputStepDown"] {
+    [data-testid="stNumberInputStepDown"],
+    [data-testid="InputInstructions"] {
         display: none !important;
     }
     </style>
