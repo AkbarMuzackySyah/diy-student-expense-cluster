@@ -65,6 +65,9 @@ st.markdown(
     h3 {
         font-size: 1.12rem !important;
     }
+    [data-testid="stMetricValue"] {
+        font-size: 1.5rem !important;
+    }
 
     /* Container kartu yang halus & adaptif tema */
     [data-testid="stVerticalBlockBorderWrapper"] {
@@ -269,11 +272,13 @@ if st.session_state.page == "home":
         "dikalibrasi terhadap **SBHM DIY 2024** (Bank Indonesia, Februari 2025)."
     )
 
-    m_col = st.columns(4)
-    m_col[0].metric("Algoritma", "K-Means (k=3)")
-    m_col[1].metric("Jumlah Fitur", "8 Pos")
-    m_col[2].metric("Silhouette (k=3)", km_sil_txt)
-    m_col[3].metric("Rata-rata SBHM", fmt_rp(SBHM_MEAN))
+    c1, c2 = st.columns(2)
+    c1.metric("Algoritma", "K-Means (k = 3)")
+    c2.metric("Jumlah Fitur", "8 Pos Biaya")
+
+    c3, c4 = st.columns(2)
+    c3.metric("Silhouette Score (k = 3)", km_sil_txt)
+    c4.metric("Rata-rata SBHM 2024", fmt_rp(SBHM_MEAN))
 
     st.caption(
         f"Evaluasi pada {MODEL['n_data']} data sintetis · Davies-Bouldin Index: {MODEL['db']:.4f} · "
