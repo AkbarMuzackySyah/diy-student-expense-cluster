@@ -1,5 +1,5 @@
 """
-Aplikasi Web Streamlit: DIY Student Expense Cluster (Formulir 3 Kartu A/B/C + Visual Cluster)
+Aplikasi Web Streamlit: DIY Student Expense Cluster (Desain Dashboard Sidebar + Emerald Slate)
 Pengelompokan Pola Pengeluaran Bulanan Mahasiswa DIY (K-Means, acuan SBHM 2024)
 
 Deploy di Streamlit Community Cloud: GitHub -> https://share.streamlit.io/
@@ -20,11 +20,13 @@ from clustering import fit_kmeans, sq_euclidean
 from evaluation import davies_bouldin_score, silhouette_score
 
 st.set_page_config(
-    page_title="DIY Student Expense Cluster",
-    page_icon="💰",
-    layout="centered",
+    page_title="Peta Biaya Mahasiswa DIY",
+    page_icon="📊",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
+# Tema visual berbeda: Emerald/Teal Accent + Deep Slate Card + sembunyikan +/- & hint Enter
 st.markdown(
     """
     <style>
@@ -35,27 +37,101 @@ st.markdown(
     [data-testid="InputInstructions"] {
         display: none !important;
     }
+
+    .hero-box {
+        background: linear-gradient(135deg, #064e3b 0%, #0f172a 65%, #111827 100%);
+        border: 1px solid rgba(16, 185, 129, 0.35);
+        border-radius: 16px;
+        padding: 26px 30px;
+        margin-bottom: 20px;
+    }
+    .hero-tag {
+        display: inline-block;
+        background: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+        border: 1px solid rgba(16, 185, 129, 0.4);
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        margin-bottom: 10px;
+    }
+    .hero-title {
+        font-size: 2rem;
+        font-weight: 800;
+        color: #f8fafc;
+        margin: 0 0 6px 0;
+        line-height: 1.2;
+    }
+    .hero-sub {
+        color: #cbd5e1;
+        font-size: 0.98rem;
+        margin: 0;
+    }
+    .kpi-card {
+        background: rgba(15, 23, 42, 0.75);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-top: 3px solid #10b981;
+        border-radius: 12px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+    }
+    .kpi-label {
+        color: #94a3b8;
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+    }
+    .kpi-value {
+        color: #f8fafc;
+        font-size: 1.45rem;
+        font-weight: 700;
+        margin-top: 4px;
+    }
+    .cluster-pill {
+        display: inline-block;
+        padding: 6px 14px;
+        border-radius: 999px;
+        font-weight: 700;
+        font-size: 0.88rem;
+        color: #f8fafc;
+        margin-bottom: 8px;
+    }
+    div.stButton > button[kind="primary"] {
+        background-color: #10b981 !important;
+        border-color: #10b981 !important;
+        color: #022c22 !important;
+        font-weight: 700 !important;
+        border-radius: 10px !important;
+    }
+    div.stButton > button[kind="primary"]:hover {
+        background-color: #059669 !important;
+        border-color: #059669 !important;
+        color: #ecfdf5 !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
 )
-
-if "page" not in st.session_state:
-    st.session_state.page = "home"
 
 SBHM_MEAN = 2_966_514
 
 CLUSTER_INFO = {
     0: (
         "Pengeluaran Relatif Rendah",
+        "#059669",
         "Pola belanja Anda berada di bawah rata-rata SBHM DIY 2024. Pertahankan alokasi hemat dan sisihkan selisihnya untuk tabungan atau dana darurat.",
     ),
     1: (
         "Pengeluaran Menengah",
+        "#0284c7",
         "Pola belanja Anda sejalan dengan rata-rata mahasiswa DIY (SBHM 2024: Rp2.966.514/bulan). Pantau pos terbesar seperti makan dan gaya hidup agar tetap terkendali.",
     ),
     2: (
         "Pengeluaran Relatif Tinggi",
+        "#d97706",
         "Pola belanja Anda berada jauh di atas rata-rata SBHM DIY 2024. Evaluasi pos gaya hidup/hiburan dan makan di luar jika ingin menghemat anggaran bulanan.",
     ),
 }
@@ -77,6 +153,18 @@ BELANJA_MAP = {
 
 def fmt_rp(angka: float) -> str:
     return f"Rp{angka:,.0f}".replace(",", ".")
+
+
+def render_kpi(label: str, value: str):
+    st.markdown(
+        f"""
+        <div class="kpi-card">
+            <div class="kpi-label">{label}</div>
+            <div class="kpi-value">{value}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 @st.cache_data
@@ -113,7 +201,6 @@ def train_model():
             "means": {col: sum(r[col] for r in members) / len(members) for col in FITUR_COLS},
         }
 
-    # Siapkan data scatter plot 1.000 mahasiswa
     scatter_rows = [
         {
             "Makan & Minum (Ribu Rp)": round(r["makan_minum_rp"] / 1000, 1),
@@ -140,156 +227,136 @@ MODEL = train_model()
 
 
 # ============================================================
-# HALAMAN 1: BERANDA
+# SIDEBAR NAVIGASI (BEDA DARI MODEL 2 HALAMAN TOMBOL TENGAH)
 # ============================================================
-if st.session_state.page == "home":
-    st.title("💰 DIY Student Expense Cluster")
-    st.subheader("Pengelompokan Pola Pengeluaran Bulanan Mahasiswa DIY")
-    st.write(
-        "Sistem berbasis *Machine Learning* untuk mengelompokkan pola pengeluaran bulanan mahasiswa "
-        "(**Relatif Rendah**, **Menengah**, atau **Relatif Tinggi**) berdasarkan 8 komponen biaya hidup "
-        "mengacu pada statistik agregat **SBHM DIY 2024**."
+with st.sidebar:
+    st.markdown("### 📊 Peta Biaya DIY")
+    st.caption("K-Means Clustering · Acuan SBHM 2024")
+    menu = st.radio(
+        "Navigasi",
+        [
+            "Cek Cluster Saya",
+            "Ringkasan Model",
+            "Tentang Data",
+        ],
+        label_visibility="collapsed",
     )
-    st.divider()
-
-    st.header("Tentang Algoritma K-Means")
-    st.write(
-        "Aplikasi ini menggunakan algoritma **K-Means Clustering** (*Unsupervised Learning* dengan "
-        "inisialisasi **K-Means++** dan standardisasi *StandardScaler*) untuk membentuk **3 segmen "
-        "pengeluaran** dari **1.000 data sintetis** yang rata-rata delapan komponennya dikalibrasi "
-        "terhadap **Survei Biaya Hidup Mahasiswa (SBHM) DIY 2024** (Bank Indonesia, Februari 2025)."
-    )
-
-    c1, c2 = st.columns(2)
-    c1.metric("Algoritma", "K-Means (k = 3)")
-    c2.metric("Jumlah Fitur", "8 Pos Biaya")
-
-    c3, c4 = st.columns(2)
-    c3.metric("Silhouette Score (k = 3)", f"{MODEL['silhouette']:.4f}".replace(".", ","))
-    c4.metric("Rata-rata SBHM 2024", fmt_rp(SBHM_MEAN))
-
-    st.caption(
-        f"Metrik evaluasi aktual pada {MODEL['n_data']} data sintetis "
-        f"(Davies-Bouldin Index: {MODEL['db']:.4f}, Inertia: {MODEL['inertia']:.2f}). "
-        "Pada uji k = 2 s.d. 8, Silhouette tertinggi tercatat pada k = 2 (0,2475)."
-    )
-
-    st.header("Visualisasi Sebaran Cluster (1.000 Data)")
-    st.scatter_chart(
-        pd.DataFrame(MODEL["scatter_rows"]),
-        x="Makan & Minum (Ribu Rp)",
-        y="Gaya Hidup & Hiburan (Ribu Rp)",
-        color="Kelompok",
-    )
-
-    st.header("Alur Penggunaan")
-    st.markdown(
-        "1. Tekan tombol **Mulai Cek Pengeluaran** di bawah ini.\n"
-        "2. Lengkapi **3 bagian formulir** (Informasi Keuangan, Aktivitas Perkuliahan, dan Kebiasaan Sehari-hari).\n"
-        "3. Tekan **Prediksi Sekarang** untuk melihat cluster, sisa uang saku, grafik perbandingan, posisi Anda di cluster, dan saran singkat."
-    )
-
-    if st.button("Mulai Cek Pengeluaran", type="primary", use_container_width=True):
-        st.session_state.page = "form"
-        st.rerun()
-
     st.divider()
     st.caption(
-        "Catatan: Aplikasi ini menggunakan dataset sintetis berbasis statistik agregat SBHM DIY 2024 "
-        "untuk keperluan pembelajaran Machine Learning, bukan penilaian finansial resmi."
+        f"**Dataset:** {MODEL['n_data']} data sintetis\n\n"
+        f"**Algoritma:** K-Means (`k = 3`)\n\n"
+        f"**Acuan:** {fmt_rp(SBHM_MEAN)}/bln"
     )
+    st.caption("Catatan: Proyek pembelajaran Machine Learning berbasis statistik agregat SBHM DIY 2024.")
 
 
 # ============================================================
-# HALAMAN 2: FORMULIR 3 KARTU (A, B, C) & HASIL CLUSTERING
+# HERO HEADER + KPI STRIP
 # ============================================================
-else:
-    st.title("💰 DIY Student Expense Cluster")
-    st.caption("Formulir Prediksi Cluster Pengeluaran Bulanan Mahasiswa DIY")
+st.markdown(
+    """
+    <div class="hero-box">
+        <div class="hero-tag">UNSUPERVISED LEARNING · K-MEANS CLUSTERING</div>
+        <div class="hero-title">Peta Pola Pengeluaran Mahasiswa DIY</div>
+        <p class="hero-sub">
+            Kenali posisi pola biaya hidup bulanan Anda terhadap 1.000 profil mahasiswa Yogyakarta
+            berdasarkan kalibrasi 8 komponen SBHM DIY 2024.
+        </p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-    if st.button("← Kembali ke Beranda"):
-        st.session_state.page = "home"
-        st.rerun()
+k1, k2, k3, k4 = st.columns(4)
+with k1:
+    render_kpi("Algoritma", "K-Means (k=3)")
+with k2:
+    render_kpi("Komponen", "8 Pos Biaya")
+with k3:
+    render_kpi("Silhouette (k=3)", f"{MODEL['silhouette']:.4f}".replace(".", ","))
+with k4:
+    render_kpi("Acuan SBHM 2024", fmt_rp(SBHM_MEAN))
 
-    st.divider()
-    st.header("📋 Formulir Prediksi")
-    st.write("Lengkapi profil keuangan, aktivitas kuliah, dan kebiasaan sehari-hari Anda.")
 
-    # --- KARTU A: INFORMASI KEUANGAN ---
+# ============================================================
+# MENU 1: CEK CLUSTER SAYA (FORM 3 KARTU A/B/C + HASIL TAB)
+# ============================================================
+if menu == "Cek Cluster Saya":
+    st.subheader("Lengkapi Profil Pengeluaran Bulanan")
+    col_a, col_b = st.columns(2)
+
+    with col_a:
+        with st.container(border=True):
+            st.markdown("#### A. Informasi Keuangan")
+            pemasukan_rp = st.number_input(
+                "Pemasukan bulanan (Rp)",
+                min_value=0,
+                max_value=50_000_000,
+                value=None,
+                step=1,
+                placeholder="Contoh: 2000000",
+                help="Uang saku dan sumber pemasukan lain.",
+            )
+            biaya_tinggal_rp = st.number_input(
+                "Biaya tempat tinggal (Rp)",
+                min_value=0,
+                max_value=20_000_000,
+                value=None,
+                step=1,
+                placeholder="0 jika tidak ada",
+                help="Kos / kontrakan / asrama per bulan.",
+            )
+            status_tinggal = st.selectbox(
+                "Status tempat tinggal",
+                ["Kos", "Kontrakan", "Asrama", "Bersama Orang Tua / Wali"],
+                index=None,
+                placeholder="Pilih status tempat tinggal...",
+            )
+            label_periode = st.text_input(
+                "Label periode (opsional)",
+                value="",
+                placeholder="Contoh: Desember 2026",
+            )
+
+    with col_b:
+        with st.container(border=True):
+            st.markdown("#### B. Aktivitas Perkuliahan")
+            hari_kampus = st.number_input(
+                "Hari ke kampus per minggu",
+                min_value=0,
+                max_value=7,
+                value=None,
+                step=1,
+                placeholder="0 sampai 7",
+                help="Masukkan angka 0 sampai 7.",
+            )
+            transport_utama = st.selectbox(
+                "Transportasi utama",
+                ["Motor Pribadi", "Mobil Pribadi", "Transportasi Umum / Ojol", "Jalan Kaki / Sepeda"],
+                index=None,
+                placeholder="Pilih transportasi utama...",
+            )
+            makan_harian_rp = st.number_input(
+                "Makan harian (Rp)",
+                min_value=0,
+                max_value=2_000_000,
+                value=None,
+                step=1,
+                placeholder="Contoh: 30000",
+                help="Otomatis dikalikan 30 hari.",
+            )
+            transport_bulanan_rp = st.number_input(
+                "Transportasi bulanan (Rp)",
+                min_value=0,
+                max_value=20_000_000,
+                value=None,
+                step=1,
+                placeholder="Contoh: 150000",
+            )
+
     with st.container(border=True):
-        st.subheader("A. Informasi Keuangan")
-        a1, a2 = st.columns(2)
-        pemasukan_rp = a1.number_input(
-            "Pemasukan bulanan (Rp)",
-            min_value=0,
-            max_value=50_000_000,
-            value=None,
-            step=1,
-            placeholder="Contoh: 2000000",
-            help="Uang saku dan sumber pemasukan lain.",
-        )
-        status_tinggal = a2.selectbox(
-            "Status tempat tinggal",
-            ["Kos", "Kontrakan", "Asrama", "Bersama Orang Tua / Wali"],
-            index=None,
-            placeholder="Pilih status tempat tinggal...",
-        )
-        biaya_tinggal_rp = a1.number_input(
-            "Biaya tempat tinggal (Rp)",
-            min_value=0,
-            max_value=20_000_000,
-            value=None,
-            step=1,
-            placeholder="0 jika tidak ada",
-            help="Kos / kontrakan / asrama per bulan.",
-        )
-        label_periode = a2.text_input(
-            "Label periode (opsional)",
-            value="",
-            placeholder="Contoh: Desember 2026",
-        )
-
-    # --- KARTU B: AKTIVITAS PERKULIAHAN ---
-    with st.container(border=True):
-        st.subheader("B. Aktivitas Perkuliahan")
-        b1, b2 = st.columns(2)
-        hari_kampus = b1.number_input(
-            "Hari ke kampus per minggu",
-            min_value=0,
-            max_value=7,
-            value=None,
-            step=1,
-            placeholder="0 sampai 7",
-            help="Masukkan angka 0 sampai 7.",
-        )
-        transport_utama = b2.selectbox(
-            "Transportasi utama",
-            ["Motor Pribadi", "Mobil Pribadi", "Transportasi Umum / Ojol", "Jalan Kaki / Sepeda"],
-            index=None,
-            placeholder="Pilih transportasi utama...",
-        )
-        makan_harian_rp = b1.number_input(
-            "Makan harian (Rp)",
-            min_value=0,
-            max_value=2_000_000,
-            value=None,
-            step=1,
-            placeholder="Contoh: 30000",
-            help="Otomatis dikalikan 30 hari.",
-        )
-        transport_bulanan_rp = b2.number_input(
-            "Transportasi bulanan (Rp)",
-            min_value=0,
-            max_value=20_000_000,
-            value=None,
-            step=1,
-            placeholder="Contoh: 150000",
-        )
-
-    # --- KARTU C: KEBIASAAN SEHARI-HARI ---
-    with st.container(border=True):
-        st.subheader("C. Kebiasaan Sehari-hari")
-        c1, c2 = st.columns(2)
+        st.markdown("#### C. Kebiasaan Sehari-hari")
+        c1, c2, c3 = st.columns(3)
         makan_luar = c1.selectbox(
             "Membeli makanan di luar",
             ["Jarang (masak sendiri)", "Kadang-kadang", "Sering", "Hampir setiap hari"],
@@ -302,13 +369,14 @@ else:
             index=None,
             placeholder="Pilih kategori belanja...",
         )
-        hiburan_opsi = c1.selectbox(
+        hiburan_opsi = c3.selectbox(
             "Pengeluaran hiburan",
             list(HIBURAN_MAP.keys()),
             index=None,
             placeholder="Pilih kategori hiburan...",
         )
-        internet_rp = c2.number_input(
+        d1, d2, d3 = st.columns(3)
+        internet_rp = d1.number_input(
             "Internet / paket data (Rp)",
             min_value=0,
             max_value=20_000_000,
@@ -316,7 +384,7 @@ else:
             step=1,
             placeholder="0 jika tidak ada",
         )
-        tambahan_rp = c1.number_input(
+        tambahan_rp = d2.number_input(
             "Pengeluaran tambahan (Rp)",
             min_value=0,
             max_value=20_000_000,
@@ -324,7 +392,7 @@ else:
             step=1,
             placeholder="0 jika tidak ada",
         )
-        kesehatan_rp = c2.number_input(
+        kesehatan_rp = d3.number_input(
             "Kesehatan / obat (Rp)",
             min_value=0,
             max_value=20_000_000,
@@ -333,7 +401,7 @@ else:
             placeholder="0 jika tidak ada",
         )
 
-    submitted = st.button("Prediksi Sekarang", type="primary", use_container_width=True)
+    submitted = st.button("Analisis Pola Pengeluaran", type="primary", use_container_width=True)
 
     if submitted:
         missing = []
@@ -378,16 +446,19 @@ else:
             total_user = sum(x_raw)
             selisih_sbhm = total_user - SBHM_MEAN
             sisa_uang = float(pemasukan_rp) - total_user
-            label_cluster, saran = CLUSTER_INFO[pred_cluster]
+            label_cluster, badge_color, saran = CLUSTER_INFO[pred_cluster]
 
-            judul_periode = f" ({label_periode.strip()})" if label_periode.strip() else ""
-            st.divider()
-            st.subheader(f"Hasil Analisis{judul_periode}: Cluster {pred_cluster} — {label_cluster}")
+            judul_periode = f" — {label_periode.strip()}" if label_periode.strip() else ""
+            st.markdown(
+                f'<span class="cluster-pill" style="background:{badge_color};">'
+                f'Cluster {pred_cluster} · {label_cluster}{judul_periode}</span>',
+                unsafe_allow_html=True,
+            )
 
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Estimasi Total / Bulan", fmt_rp(total_user))
-            m2.metric("Rata-rata Cluster", fmt_rp(MODEL["profiles"][pred_cluster]["mean_total"]))
-            m3.metric(
+            r1, r2, r3 = st.columns(3)
+            r1.metric("Estimasi Total / Bulan", fmt_rp(total_user))
+            r2.metric("Rata-rata Cluster", fmt_rp(MODEL["profiles"][pred_cluster]["mean_total"]))
+            r3.metric(
                 "Selisih vs SBHM 2024",
                 f"{'+' if selisih_sbhm >= 0 else '-'}{fmt_rp(abs(selisih_sbhm))}",
             )
@@ -411,29 +482,97 @@ else:
             if konteks:
                 st.caption("Profil konteks: " + " · ".join(konteks))
 
-            st.subheader("Perbandingan 8 Komponen (Ribu Rupiah)")
-            chart_df = pd.DataFrame({
-                "Pengeluaran Anda": [round(mapped_inputs[c] / 1000) for c in FITUR_COLS],
-                f"Rata-rata Cluster {pred_cluster}": [
-                    round(MODEL["profiles"][pred_cluster]["means"][c] / 1000)
-                    for c in FITUR_COLS
-                ],
-            }, index=[LABEL_KOMPONEN[c] for c in FITUR_COLS])
-            st.bar_chart(chart_df, stack=False)
+            tab1, tab2 = st.tabs(["Posisi Anda di Cluster", "Perbandingan 8 Komponen"])
+            with tab1:
+                scatter_with_user = MODEL["scatter_rows"] + [{
+                    "Makan & Minum (Ribu Rp)": round(mapped_inputs["makan_minum_rp"] / 1000, 1),
+                    "Gaya Hidup & Hiburan (Ribu Rp)": round(mapped_inputs["lifestyle_rp"] / 1000, 1),
+                    "Kelompok": "Posisi Anda",
+                }]
+                st.scatter_chart(
+                    pd.DataFrame(scatter_with_user),
+                    x="Makan & Minum (Ribu Rp)",
+                    y="Gaya Hidup & Hiburan (Ribu Rp)",
+                    color="Kelompok",
+                )
 
-            st.subheader("Posisi Anda di Sebaran Cluster (1.000 Data)")
-            scatter_with_user = MODEL["scatter_rows"] + [{
-                "Makan & Minum (Ribu Rp)": round(mapped_inputs["makan_minum_rp"] / 1000, 1),
-                "Gaya Hidup & Hiburan (Ribu Rp)": round(mapped_inputs["lifestyle_rp"] / 1000, 1),
-                "Kelompok": "Posisi Anda",
-            }]
-            st.scatter_chart(
-                pd.DataFrame(scatter_with_user),
-                x="Makan & Minum (Ribu Rp)",
-                y="Gaya Hidup & Hiburan (Ribu Rp)",
-                color="Kelompok",
-            )
+            with tab2:
+                chart_df = pd.DataFrame({
+                    "Pengeluaran Anda": [round(mapped_inputs[c] / 1000) for c in FITUR_COLS],
+                    f"Rata-rata Cluster {pred_cluster}": [
+                        round(MODEL["profiles"][pred_cluster]["means"][c] / 1000)
+                        for c in FITUR_COLS
+                    ],
+                }, index=[LABEL_KOMPONEN[c] for c in FITUR_COLS])
+                st.bar_chart(chart_df, stack=False)
 
-    if st.button("Kembali ke Beranda", use_container_width=True):
-        st.session_state.page = "home"
-        st.rerun()
+                tabel_df = pd.DataFrame({
+                    "Komponen": [LABEL_KOMPONEN[c] for c in FITUR_COLS],
+                    "Pengeluaran Anda": [fmt_rp(mapped_inputs[c]) for c in FITUR_COLS],
+                    f"Rata-rata Cluster {pred_cluster}": [
+                        fmt_rp(MODEL["profiles"][pred_cluster]["means"][c]) for c in FITUR_COLS
+                    ],
+                })
+                st.dataframe(tabel_df, hide_index=True, use_container_width=True)
+
+
+# ============================================================
+# MENU 2: RINGKASAN MODEL & SEBARAN CLUSTER
+# ============================================================
+elif menu == "Ringkasan Model":
+    st.subheader("Profil 3 Cluster K-Means (k = 3)")
+    cols_prof = st.columns(3)
+    for idx, c in enumerate(range(3)):
+        label_c, color_c, _ = CLUSTER_INFO[c]
+        prof = MODEL["profiles"][c]
+        with cols_prof[idx]:
+            with st.container(border=True):
+                st.markdown(
+                    f'<span class="cluster-pill" style="background:{color_c};">Cluster {c}</span>',
+                    unsafe_allow_html=True,
+                )
+                st.markdown(f"**{label_c}**")
+                st.metric("Rata-rata Total", fmt_rp(prof["mean_total"]))
+                st.caption(f"Jumlah data: **{prof['count']} mahasiswa**")
+
+    st.subheader("Visualisasi Sebaran Cluster (1.000 Data)")
+    st.scatter_chart(
+        pd.DataFrame(MODEL["scatter_rows"]),
+        x="Makan & Minum (Ribu Rp)",
+        y="Gaya Hidup & Hiburan (Ribu Rp)",
+        color="Kelompok",
+    )
+
+    st.subheader("Evaluasi Internal Model")
+    e1, e2, e3 = st.columns(3)
+    e1.metric("Silhouette Score (k=3)", f"{MODEL['silhouette']:.4f}".replace(".", ","))
+    e2.metric("Davies-Bouldin Index", f"{MODEL['db']:.4f}".replace(".", ","))
+    e3.metric("Inertia", f"{MODEL['inertia']:.2f}".replace(".", ","))
+    st.caption(
+        "Pada pengujian k = 2 s.d. 8, Silhouette tertinggi tercatat pada k = 2 (0,2475). "
+        "k = 3 dipilih agar profil mudah diinterpretasikan sebagai segmen Rendah, Menengah, dan Tinggi."
+    )
+
+
+# ============================================================
+# MENU 3: TENTANG DATA
+# ============================================================
+else:
+    st.subheader("Sumber & Kalibrasi Dataset (SBHM DIY 2024)")
+    st.write(
+        "Dataset berisi **1.000 baris data sintetis** yang disimulasikan dengan distribusi *log-normal* "
+        "(`seed=42`) dan dikalibrasi terhadap rata-rata agregat **Survei Biaya Hidup Mahasiswa (SBHM) DIY 2024** "
+        "dari *Laporan Perekonomian Provinsi DIY (Bank Indonesia, Februari 2025, hlm. 26)*."
+    )
+    sbhm_rows = pd.DataFrame({
+        "Komponen": [LABEL_KOMPONEN[c] for c in FITUR_COLS],
+        "Rata-rata SBHM 2024": [
+            fmt_rp(v)
+            for v in [780_431, 685_824, 655_369, 241_406, 190_002, 161_263, 160_410, 91_809]
+        ],
+    })
+    st.dataframe(sbhm_rows, hide_index=True, use_container_width=True)
+    st.info(
+        "Catatan metodologis: Karena K-Means adalah *unsupervised learning* tanpa label target, "
+        "seluruh 1.000 data dipakai untuk membentuk centroid cluster tanpa pembagian train/test set."
+    )
