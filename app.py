@@ -1,5 +1,5 @@
 """
-Aplikasi Web Streamlit: DIY Student Expense Cluster
+Aplikasi Web Streamlit: DIY Student Expense Cluster (Formulir 3 Kartu A/B/C)
 Pengelompokan Pola Pengeluaran Bulanan Mahasiswa DIY (K-Means, acuan SBHM 2024)
 
 Deploy di Streamlit Community Cloud: GitHub -> https://share.streamlit.io/
@@ -51,12 +51,26 @@ CLUSTER_INFO = {
     ),
     1: (
         "Pengeluaran Menengah",
-        "Pola belanja Anda sejalan dengan rata-rata mahasiswa DIY (SBHM 2024: Rp2.966.514/bulan). Pantau pos terbesar seperti makan dan lifestyle agar tetap terkendali.",
+        "Pola belanja Anda sejalan dengan rata-rata mahasiswa DIY (SBHM 2024: Rp2.966.514/bulan). Pantau pos terbesar seperti makan dan gaya hidup agar tetap terkendali.",
     ),
     2: (
         "Pengeluaran Relatif Tinggi",
-        "Pola belanja Anda berada jauh di atas rata-rata SBHM DIY 2024. Evaluasi pos lifestyle dan makan di luar jika ingin menghemat anggaran bulanan.",
+        "Pola belanja Anda berada jauh di atas rata-rata SBHM DIY 2024. Evaluasi pos gaya hidup/hiburan dan makan di luar jika ingin menghemat anggaran bulanan.",
     ),
+}
+
+HIBURAN_MAP = {
+    "Hemat / Jarang (±Rp300.000/bln)": 300_000,
+    "Sedang (±Rp685.000/bln)": 685_000,
+    "Sering (±Rp1.050.000/bln)": 1_050_000,
+    "Sangat Sering (±Rp1.500.000/bln)": 1_500_000,
+}
+
+BELANJA_MAP = {
+    "Jarang / Hemat (±Rp75.000/bln)": 75_000,
+    "Sedang (±Rp160.000/bln)": 160_000,
+    "Sering (±Rp300.000/bln)": 300_000,
+    "Sangat Sering (±Rp500.000/bln)": 500_000,
 }
 
 
@@ -151,8 +165,8 @@ if st.session_state.page == "home":
     st.header("Alur Penggunaan")
     st.markdown(
         "1. Tekan tombol **Mulai Cek Pengeluaran** di bawah ini.\n"
-        "2. Isi nominal **8 komponen pengeluaran bulanan** Anda dalam Rupiah.\n"
-        "3. Tekan **Prediksi Sekarang** untuk melihat cluster, perbandingan, grafik, dan saran singkat."
+        "2. Lengkapi **3 bagian formulir** (Informasi Keuangan, Aktivitas Perkuliahan, dan Kebiasaan Sehari-hari).\n"
+        "3. Tekan **Prediksi Sekarang** untuk melihat cluster, sisa uang saku, grafik perbandingan, dan saran singkat."
     )
 
     if st.button("Mulai Cek Pengeluaran", type="primary", use_container_width=True):
@@ -167,7 +181,7 @@ if st.session_state.page == "home":
 
 
 # ============================================================
-# HALAMAN 2: FORMULIR INPUT & HASIL CLUSTERING
+# HALAMAN 2: FORMULIR 3 KARTU (A, B, C) & HASIL CLUSTERING
 # ============================================================
 else:
     st.title("💰 DIY Student Expense Cluster")
@@ -179,41 +193,160 @@ else:
 
     st.divider()
     st.header("📋 Formulir Prediksi")
-    st.write("Lengkapi seluruh **8 komponen pengeluaran bulanan** Anda dalam Rupiah.")
+    st.write("Lengkapi profil keuangan, aktivitas kuliah, dan kebiasaan sehari-hari Anda.")
 
-    placeholders = {
-        "makan_minum_rp": "Contoh: 780000",
-        "lifestyle_rp": "Contoh: 685000",
-        "sewa_tempat_tinggal_rp": "Contoh: 655000",
-        "lainnya_rp": "Contoh: 240000",
-        "transportasi_rp": "Contoh: 190000",
-        "shopping_goods_rp": "Contoh: 160000",
-        "komunikasi_rp": "Contoh: 160000",
-        "kesehatan_rp": "Contoh: 90000",
-    }
-
+    # --- KARTU A: INFORMASI KEUANGAN ---
     with st.container(border=True):
-        st.subheader("1. Komponen Biaya Hidup (Rp / Bulan)")
-        inputs = {}
-        col_left, col_right = st.columns(2)
-        for idx, col in enumerate(FITUR_COLS):
-            target = col_left if idx % 2 == 0 else col_right
-            inputs[col] = target.number_input(
-                LABEL_KOMPONEN[col],
-                min_value=0,
-                max_value=20_000_000,
-                value=None,
-                step=1,
-                placeholder=placeholders[col],
-            )
+        st.subheader("A. Informasi Keuangan")
+        a1, a2 = st.columns(2)
+        pemasukan_rp = a1.number_input(
+            "Pemasukan bulanan (Rp)",
+            min_value=0,
+            max_value=50_000_000,
+            value=None,
+            step=1,
+            placeholder="Contoh: 2000000",
+            help="Uang saku dan sumber pemasukan lain.",
+        )
+        status_tinggal = a2.selectbox(
+            "Status tempat tinggal",
+            ["Kos", "Kontrakan", "Asrama", "Bersama Orang Tua / Wali"],
+            index=None,
+            placeholder="Pilih status tempat tinggal...",
+        )
+        biaya_tinggal_rp = a1.number_input(
+            "Biaya tempat tinggal (Rp)",
+            min_value=0,
+            max_value=20_000_000,
+            value=None,
+            step=1,
+            placeholder="0 jika tidak ada",
+            help="Kos / kontrakan / asrama per bulan.",
+        )
+        label_periode = a2.text_input(
+            "Label periode (opsional)",
+            value="",
+            placeholder="Contoh: Desember 2026",
+        )
 
-        submitted = st.button("Prediksi Sekarang", type="primary", use_container_width=True)
+    # --- KARTU B: AKTIVITAS PERKULIAHAN ---
+    with st.container(border=True):
+        st.subheader("B. Aktivitas Perkuliahan")
+        b1, b2 = st.columns(2)
+        hari_kampus = b1.number_input(
+            "Hari ke kampus per minggu",
+            min_value=0,
+            max_value=7,
+            value=None,
+            step=1,
+            placeholder="0 sampai 7",
+            help="Masukkan angka 0 sampai 7.",
+        )
+        transport_utama = b2.selectbox(
+            "Transportasi utama",
+            ["Motor Pribadi", "Mobil Pribadi", "Transportasi Umum / Ojol", "Jalan Kaki / Sepeda"],
+            index=None,
+            placeholder="Pilih transportasi utama...",
+        )
+        makan_harian_rp = b1.number_input(
+            "Makan harian (Rp)",
+            min_value=0,
+            max_value=2_000_000,
+            value=None,
+            step=1,
+            placeholder="Contoh: 30000",
+            help="Otomatis dikalikan 30 hari.",
+        )
+        transport_bulanan_rp = b2.number_input(
+            "Transportasi bulanan (Rp)",
+            min_value=0,
+            max_value=20_000_000,
+            value=None,
+            step=1,
+            placeholder="Contoh: 150000",
+        )
+
+    # --- KARTU C: KEBIASAAN SEHARI-HARI ---
+    with st.container(border=True):
+        st.subheader("C. Kebiasaan Sehari-hari")
+        c1, c2 = st.columns(2)
+        makan_luar = c1.selectbox(
+            "Membeli makanan di luar",
+            ["Jarang (masak sendiri)", "Kadang-kadang", "Sering", "Hampir setiap hari"],
+            index=None,
+            placeholder="Pilih frekuensi...",
+        )
+        belanja_opsi = c2.selectbox(
+            "Belanja kebutuhan",
+            list(BELANJA_MAP.keys()),
+            index=None,
+            placeholder="Pilih kategori belanja...",
+        )
+        hiburan_opsi = c1.selectbox(
+            "Pengeluaran hiburan",
+            list(HIBURAN_MAP.keys()),
+            index=None,
+            placeholder="Pilih kategori hiburan...",
+        )
+        internet_rp = c2.number_input(
+            "Internet / paket data (Rp)",
+            min_value=0,
+            max_value=20_000_000,
+            value=None,
+            step=1,
+            placeholder="0 jika tidak ada",
+        )
+        tambahan_rp = c1.number_input(
+            "Pengeluaran tambahan (Rp)",
+            min_value=0,
+            max_value=20_000_000,
+            value=None,
+            step=1,
+            placeholder="0 jika tidak ada",
+        )
+        kesehatan_rp = c2.number_input(
+            "Kesehatan / obat (Rp)",
+            min_value=0,
+            max_value=20_000_000,
+            value=None,
+            step=1,
+            placeholder="0 jika tidak ada",
+        )
+
+    submitted = st.button("Prediksi Sekarang", type="primary", use_container_width=True)
 
     if submitted:
-        if any(v is None for v in inputs.values()):
-            st.warning("Mohon lengkapi semua 8 komponen pengeluaran terlebih dahulu.")
+        missing = []
+        if pemasukan_rp is None:
+            missing.append("Pemasukan bulanan")
+        if biaya_tinggal_rp is None:
+            missing.append("Biaya tempat tinggal")
+        if makan_harian_rp is None:
+            missing.append("Makan harian")
+        if transport_bulanan_rp is None:
+            missing.append("Transportasi bulanan")
+        if belanja_opsi is None:
+            missing.append("Belanja kebutuhan")
+        if hiburan_opsi is None:
+            missing.append("Pengeluaran hiburan")
+        if internet_rp is None:
+            missing.append("Internet / paket data")
+
+        if missing:
+            st.warning("Mohon lengkapi kolom wajib berikut: **" + ", ".join(missing) + "**.")
         else:
-            x_raw = [float(inputs[c]) for c in FITUR_COLS]
+            mapped_inputs = {
+                "makan_minum_rp": float(makan_harian_rp) * 30.0,
+                "lifestyle_rp": float(HIBURAN_MAP[hiburan_opsi]),
+                "sewa_tempat_tinggal_rp": float(biaya_tinggal_rp),
+                "lainnya_rp": float(tambahan_rp or 0),
+                "transportasi_rp": float(transport_bulanan_rp),
+                "shopping_goods_rp": float(BELANJA_MAP[belanja_opsi]),
+                "komunikasi_rp": float(internet_rp),
+                "kesehatan_rp": float(kesehatan_rp or 0),
+            }
+
+            x_raw = [mapped_inputs[c] for c in FITUR_COLS]
             x_scaled = [
                 (x_raw[j] - MODEL["means"][j]) / MODEL["stds"][j]
                 for j in range(len(FITUR_COLS))
@@ -224,24 +357,43 @@ else:
             )
             total_user = sum(x_raw)
             selisih_sbhm = total_user - SBHM_MEAN
+            sisa_uang = float(pemasukan_rp) - total_user
             label_cluster, saran = CLUSTER_INFO[pred_cluster]
 
+            judul_periode = f" ({label_periode.strip()})" if label_periode.strip() else ""
             st.divider()
-            st.subheader(f"Hasil Analisis: Cluster {pred_cluster} — {label_cluster}")
+            st.subheader(f"Hasil Analisis{judul_periode}: Cluster {pred_cluster} — {label_cluster}")
 
             m1, m2, m3 = st.columns(3)
-            m1.metric("Total Pengeluaran Anda", fmt_rp(total_user))
+            m1.metric("Estimasi Total / Bulan", fmt_rp(total_user))
             m2.metric("Rata-rata Cluster", fmt_rp(MODEL["profiles"][pred_cluster]["mean_total"]))
             m3.metric(
                 "Selisih vs SBHM 2024",
                 f"{'+' if selisih_sbhm >= 0 else '-'}{fmt_rp(abs(selisih_sbhm))}",
             )
 
+            if sisa_uang >= 0:
+                st.success(f"Estimasi **sisa uang saku**: **{fmt_rp(sisa_uang)}** / bulan dari pemasukan {fmt_rp(pemasukan_rp)}.")
+            else:
+                st.error(f"Estimasi **defisit**: **{fmt_rp(abs(sisa_uang))}** / bulan dibanding pemasukan {fmt_rp(pemasukan_rp)}.")
+
             st.info(saran)
+
+            konteks = []
+            if status_tinggal:
+                konteks.append(f"Tinggal: **{status_tinggal}**")
+            if hari_kampus is not None:
+                konteks.append(f"Ke kampus: **{hari_kampus} hari/minggu**")
+            if transport_utama:
+                konteks.append(f"Transportasi: **{transport_utama}**")
+            if makan_luar:
+                konteks.append(f"Makan di luar: **{makan_luar}**")
+            if konteks:
+                st.caption("Profil konteks: " + " · ".join(konteks))
 
             st.subheader("Perbandingan 8 Komponen (Ribu Rupiah)")
             chart_df = pd.DataFrame({
-                "Pengeluaran Anda": [round(inputs[c] / 1000) for c in FITUR_COLS],
+                "Pengeluaran Anda": [round(mapped_inputs[c] / 1000) for c in FITUR_COLS],
                 f"Rata-rata Cluster {pred_cluster}": [
                     round(MODEL["profiles"][pred_cluster]["means"][c] / 1000)
                     for c in FITUR_COLS
