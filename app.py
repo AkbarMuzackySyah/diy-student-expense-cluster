@@ -1,5 +1,5 @@
 """
-Aplikasi Web Streamlit: DIY Student Expense Cluster (Formulir 3 Kartu A/B/C)
+Aplikasi Web Streamlit: DIY Student Expense Cluster (Formulir 3 Kartu A/B/C + Visual Cluster)
 Pengelompokan Pola Pengeluaran Bulanan Mahasiswa DIY (K-Means, acuan SBHM 2024)
 
 Deploy di Streamlit Community Cloud: GitHub -> https://share.streamlit.io/
@@ -113,6 +113,16 @@ def train_model():
             "means": {col: sum(r[col] for r in members) / len(members) for col in FITUR_COLS},
         }
 
+    # Siapkan data scatter plot 1.000 mahasiswa
+    scatter_rows = [
+        {
+            "Makan & Minum (Ribu Rp)": round(r["makan_minum_rp"] / 1000, 1),
+            "Gaya Hidup & Hiburan (Ribu Rp)": round(r["lifestyle_rp"] / 1000, 1),
+            "Kelompok": f"Cluster {r['cluster']}",
+        }
+        for r in rows
+    ]
+
     return {
         "n_data": len(rows),
         "means": means,
@@ -122,6 +132,7 @@ def train_model():
         "db": db,
         "inertia": inertia,
         "profiles": profiles,
+        "scatter_rows": scatter_rows,
     }
 
 
@@ -163,11 +174,19 @@ if st.session_state.page == "home":
         "Pada uji k = 2 s.d. 8, Silhouette tertinggi tercatat pada k = 2 (0,2475)."
     )
 
+    st.header("Visualisasi Sebaran Cluster (1.000 Data)")
+    st.scatter_chart(
+        pd.DataFrame(MODEL["scatter_rows"]),
+        x="Makan & Minum (Ribu Rp)",
+        y="Gaya Hidup & Hiburan (Ribu Rp)",
+        color="Kelompok",
+    )
+
     st.header("Alur Penggunaan")
     st.markdown(
         "1. Tekan tombol **Mulai Cek Pengeluaran** di bawah ini.\n"
         "2. Lengkapi **3 bagian formulir** (Informasi Keuangan, Aktivitas Perkuliahan, dan Kebiasaan Sehari-hari).\n"
-        "3. Tekan **Prediksi Sekarang** untuk melihat cluster, sisa uang saku, grafik perbandingan, dan saran singkat."
+        "3. Tekan **Prediksi Sekarang** untuk melihat cluster, sisa uang saku, grafik perbandingan, posisi Anda di cluster, dan saran singkat."
     )
 
     if st.button("Mulai Cek Pengeluaran", type="primary", use_container_width=True):
@@ -400,7 +419,20 @@ else:
                     for c in FITUR_COLS
                 ],
             }, index=[LABEL_KOMPONEN[c] for c in FITUR_COLS])
-            st.bar_chart(chart_df)
+            st.bar_chart(chart_df, stack=False)
+
+            st.subheader("Posisi Anda di Sebaran Cluster (1.000 Data)")
+            scatter_with_user = MODEL["scatter_rows"] + [{
+                "Makan & Minum (Ribu Rp)": round(mapped_inputs["makan_minum_rp"] / 1000, 1),
+                "Gaya Hidup & Hiburan (Ribu Rp)": round(mapped_inputs["lifestyle_rp"] / 1000, 1),
+                "Kelompok": "Posisi Anda",
+            }]
+            st.scatter_chart(
+                pd.DataFrame(scatter_with_user),
+                x="Makan & Minum (Ribu Rp)",
+                y="Gaya Hidup & Hiburan (Ribu Rp)",
+                color="Kelompok",
+            )
 
     if st.button("Kembali ke Beranda", use_container_width=True):
         st.session_state.page = "home"
