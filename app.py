@@ -1,6 +1,7 @@
 """
-Aplikasi Web Streamlit: DIY Student Expense Cluster (Formulir 3 Kartu A/B/C + Visual Cluster)
-Pengelompokan Pola Pengeluaran Bulanan Mahasiswa DIY (K-Means, acuan SBHM 2024)
+Aplikasi Web Streamlit: DIY Student Expense Cluster
+- Pengelompokan (Unsupervised) : K-Means Clustering (8 pos biaya, acuan SBHM 2024)
+- Prediksi (Supervised)        : Linear SVM (OvO) vs Gaussian Naive Bayes (3 pos utama)
 
 Deploy di Streamlit Community Cloud: GitHub -> https://share.streamlit.io/
 """
@@ -18,6 +19,13 @@ if str(SRC_DIR) not in sys.path:
 from preprocessing import FITUR_COLS, LABEL_KOMPONEN, load_and_clean, scale_features
 from clustering import fit_kmeans, sq_euclidean
 from evaluation import davies_bouldin_score, silhouette_score
+from classification import (
+    CLS_LABELS,
+    predict_gnb,
+    predict_svm_ovo,
+    train_and_evaluate,
+    transform_scaler,
+)
 
 st.set_page_config(
     page_title="DIY Student Expense Cluster",
@@ -123,6 +131,8 @@ def train_model():
         for r in rows
     ]
 
+    cls_res = train_and_evaluate(csv_path)
+
     return {
         "n_data": len(rows),
         "means": means,
@@ -133,10 +143,15 @@ def train_model():
         "inertia": inertia,
         "profiles": profiles,
         "scatter_rows": scatter_rows,
+        "cls": cls_res,
     }
 
 
 MODEL = train_model()
+CLS = MODEL["cls"]
+svm_acc_txt = f"{CLS['svm_metrics']['accuracy']*100:.2f}%".replace(".", ",")
+gnb_acc_txt = f"{CLS['gnb_metrics']['accuracy']*100:.2f}%".replace(".", ",")
+km_sil_txt = f"{MODEL['silhouette']:.4f}".replace(".", ",")
 
 
 # ============================================================
@@ -144,20 +159,20 @@ MODEL = train_model()
 # ============================================================
 if st.session_state.page == "home":
     st.title("💰 DIY Student Expense Cluster")
-    st.subheader("Pengelompokan Pola Pengeluaran Bulanan Mahasiswa DIY")
+    st.subheader("Pengelompokan & Prediksi Pengeluaran Bulanan Mahasiswa DIY")
     st.write(
         "Sistem berbasis *Machine Learning* untuk mengelompokkan pola pengeluaran bulanan mahasiswa "
-        "(**Relatif Rendah**, **Menengah**, atau **Relatif Tinggi**) berdasarkan 8 komponen biaya hidup "
+        "(**Relatif Rendah**, **Menengah**, atau **Relatif Tinggi**) dengan **K-Means Clustering** "
+        "dan memprediksi kategori pengeluaran menggunakan **Linear SVM** vs **Gaussian Naive Bayes**, "
         "mengacu pada statistik agregat **SBHM DIY 2024**."
     )
     st.divider()
 
-    st.header("Tentang Algoritma K-Means")
+    st.header("1. Analisis K-Means Clustering (Unsupervised)")
     st.write(
-        "Aplikasi ini menggunakan algoritma **K-Means Clustering** (*Unsupervised Learning* dengan "
-        "inisialisasi **K-Means++** dan standardisasi *StandardScaler*) untuk membentuk **3 segmen "
-        "pengeluaran** dari **1.000 data sintetis** yang rata-rata delapan komponennya dikalibrasi "
-        "terhadap **Survei Biaya Hidup Mahasiswa (SBHM) DIY 2024** (Bank Indonesia, Februari 2025)."
+        "Algoritma **K-Means Clustering** (*Unsupervised Learning* dengan inisialisasi **K-Means++** "
+        "dan standardisasi *StandardScaler*) membentuk **3 segmen pengeluaran** dari **1.000 data sintetis** "
+        "yang rata-rata delapan komponennya dikalibrasi terhadap **SBHM DIY 2024** (Bank Indonesia, Februari 2025)."
     )
 
     c1, c2 = st.columns(2)
@@ -165,7 +180,7 @@ if st.session_state.page == "home":
     c2.metric("Jumlah Fitur", "8 Pos Biaya")
 
     c3, c4 = st.columns(2)
-    c3.metric("Silhouette Score (k = 3)", f"{MODEL['silhouette']:.4f}".replace(".", ","))
+    c3.metric("Silhouette Score (k = 3)", km_sil_txt)
     c4.metric("Rata-rata SBHM 2024", fmt_rp(SBHM_MEAN))
 
     st.caption(
@@ -174,7 +189,17 @@ if st.session_state.page == "home":
         "Pada uji k = 2 s.d. 8, Silhouette tertinggi tercatat pada k = 2 (0,2475)."
     )
 
-    st.header("Visualisasi Sebaran Cluster (1.000 Data)")
+    prof_cols = st.columns(3)
+    for i, c in enumerate(range(3)):
+        prof = MODEL["profiles"][c]
+        with prof_cols[i]:
+            with st.container(border=True):
+                st.markdown(f"**Cluster {c}**")
+                st.caption(CLUSTER_INFO[c][0])
+                st.metric("Rata-rata", fmt_rp(prof["mean_total"]))
+                st.caption(f"{prof['count']} mahasiswa")
+
+    st.subheader("Visualisasi Sebaran Cluster (1.000 Data)")
     st.scatter_chart(
         pd.DataFrame(MODEL["scatter_rows"]),
         x="Makan & Minum (Ribu Rp)",
@@ -182,11 +207,63 @@ if st.session_state.page == "home":
         color="Kelompok",
     )
 
+    st.divider()
+    st.header("2. Perbandingan Klasifikasi (Supervised)")
+    gm, sm = CLS["gnb_metrics"], CLS["svm_metrics"]
+    st.write(
+        "Evaluasi menggunakan **3 fitur terbesar** (*Makan & Minum*, *Gaya Hidup & Hiburan*, *Sewa Kos / Kontrakan*) "
+        "agar bebas *data leakage*, dengan split *Stratified* **80:20** "
+        f"(`Train = {CLS['n_train']}`, `Test = {CLS['n_test']}`)."
+    )
+    st.dataframe(
+        pd.DataFrame({
+            "Metrik": ["Accuracy", "Macro Precision", "Macro Recall", "Macro F1-Score"],
+            "Linear SVM (OvO)": [
+                f"{sm['accuracy']*100:.2f}%",
+                f"{sm['macro_precision']:.4f}",
+                f"{sm['macro_recall']:.4f}",
+                f"{sm['macro_f1']:.4f}",
+            ],
+            "Gaussian Naive Bayes": [
+                f"{gm['accuracy']*100:.2f}%",
+                f"{gm['macro_precision']:.4f}",
+                f"{gm['macro_recall']:.4f}",
+                f"{gm['macro_f1']:.4f}",
+            ],
+        }),
+        hide_index=True,
+        use_container_width=True,
+    )
+
+    with st.expander("Lihat Confusion Matrix (Data Testing, n = 201)"):
+        cm1, cm2 = st.columns(2)
+        with cm1:
+            st.markdown("**Linear SVM (OvO)**")
+            st.dataframe(
+                pd.DataFrame(
+                    sm["confusion_matrix"],
+                    index=[f"Aktual: {l}" for l in CLS_LABELS],
+                    columns=[f"Pred: {l}" for l in CLS_LABELS],
+                ),
+                use_container_width=True,
+            )
+        with cm2:
+            st.markdown("**Gaussian Naive Bayes**")
+            st.dataframe(
+                pd.DataFrame(
+                    gm["confusion_matrix"],
+                    index=[f"Aktual: {l}" for l in CLS_LABELS],
+                    columns=[f"Pred: {l}" for l in CLS_LABELS],
+                ),
+                use_container_width=True,
+            )
+
     st.header("Alur Penggunaan")
     st.markdown(
         "1. Tekan tombol **Mulai Cek Pengeluaran** di bawah ini.\n"
-        "2. Lengkapi **3 bagian formulir** (Informasi Keuangan, Aktivitas Perkuliahan, dan Kebiasaan Sehari-hari).\n"
-        "3. Tekan **Prediksi Sekarang** untuk melihat cluster, sisa uang saku, grafik perbandingan, posisi Anda di cluster, dan saran singkat."
+        "2. Pilih algoritma klasifikasi (**Linear SVM** atau **Gaussian Naive Bayes**).\n"
+        "3. Lengkapi **3 bagian formulir** (Informasi Keuangan, Aktivitas Perkuliahan, dan Kebiasaan Sehari-hari).\n"
+        "4. Tekan **Prediksi Sekarang** untuk melihat hasil **K-Means Clustering**, prediksi klasifikasi, sisa uang saku, grafik perbandingan 8 komponen, dan posisi Anda di cluster."
     )
 
     if st.button("Mulai Cek Pengeluaran", type="primary", use_container_width=True):
@@ -201,19 +278,34 @@ if st.session_state.page == "home":
 
 
 # ============================================================
-# HALAMAN 2: FORMULIR 3 KARTU (A, B, C) & HASIL CLUSTERING
+# HALAMAN 2: PILIH ALGORITMA + FORMULIR 3 KARTU (A, B, C) & HASIL
 # ============================================================
 else:
     st.title("💰 DIY Student Expense Cluster")
-    st.caption("Formulir Prediksi Cluster Pengeluaran Bulanan Mahasiswa DIY")
+    st.caption("K-Means Clustering + Pilihan Algoritma Klasifikasi (Linear SVM vs Gaussian Naive Bayes)")
 
     if st.button("← Kembali ke Beranda"):
         st.session_state.page = "home"
         st.rerun()
 
     st.divider()
+
     st.header("📋 Formulir Prediksi")
     st.write("Lengkapi profil keuangan, aktivitas kuliah, dan kebiasaan sehari-hari Anda.")
+
+    # --- PILIH ALGORITMA KLASIFIKASI (DI ATAS BAGIAN A) ---
+    opt_svm = f"Linear SVM (Akurasi {svm_acc_txt})"
+    opt_gnb = f"Gaussian Naive Bayes (Akurasi {gnb_acc_txt})"
+
+    with st.container(border=True):
+        st.subheader("1. Pilih Algoritma Klasifikasi")
+        algo_choice = st.radio(
+            "Pilih algoritma klasifikasi",
+            [opt_svm, opt_gnb],
+            horizontal=True,
+            label_visibility="collapsed",
+        )
+        st.caption("Otomatis dijalankan bersama **K-Means Clustering** untuk memetakan posisi cluster.")
 
     # --- KARTU A: INFORMASI KEUANGAN ---
     with st.container(border=True):
@@ -366,6 +458,7 @@ else:
                 "kesehatan_rp": float(kesehatan_rp or 0),
             }
 
+            # 1) Analisis K-Means Clustering (8 fitur)
             x_raw = [mapped_inputs[c] for c in FITUR_COLS]
             x_scaled = [
                 (x_raw[j] - MODEL["means"][j]) / MODEL["stds"][j]
@@ -375,6 +468,22 @@ else:
                 range(3),
                 key=lambda j: sq_euclidean(x_scaled, MODEL["centers"][j]),
             )
+
+            # 2) Prediksi Klasifikasi (3 fitur utama)
+            x3 = [
+                mapped_inputs["makan_minum_rp"],
+                mapped_inputs["lifestyle_rp"],
+                mapped_inputs["sewa_tempat_tinggal_rp"],
+            ]
+            x3_scaled = transform_scaler(x3, CLS["means"], CLS["stds"])
+            pred_gnb_lbl = CLS_LABELS[predict_gnb(CLS["gnb_model"], x3_scaled)]
+            pred_svm_lbl = CLS_LABELS[predict_svm_ovo(CLS["svm_model"], x3_scaled)]
+
+            if algo_choice == opt_svm:
+                cls_name, cls_acc, pred_cls = "Linear SVM", svm_acc_txt, pred_svm_lbl
+            else:
+                cls_name, cls_acc, pred_cls = "Gaussian Naive Bayes", gnb_acc_txt, pred_gnb_lbl
+
             total_user = sum(x_raw)
             selisih_sbhm = total_user - SBHM_MEAN
             sisa_uang = float(pemasukan_rp) - total_user
@@ -382,7 +491,20 @@ else:
 
             judul_periode = f" ({label_periode.strip()})" if label_periode.strip() else ""
             st.divider()
-            st.subheader(f"Hasil Analisis{judul_periode}: Cluster {pred_cluster} — {label_cluster}")
+            st.subheader(f"Hasil Analisis{judul_periode}")
+
+            # 2 Kartu berdampingan: K-Means + Algoritma Klasifikasi pilihan
+            res1, res2 = st.columns(2)
+            with res1:
+                with st.container(border=True):
+                    st.caption("K-Means Clustering (Pengelompokan 8 Pos)")
+                    st.markdown(f"### Cluster {pred_cluster} — {label_cluster}")
+                    st.caption(f"Rata-rata Cluster {pred_cluster}: {fmt_rp(MODEL['profiles'][pred_cluster]['mean_total'])}")
+            with res2:
+                with st.container(border=True):
+                    st.caption(f"Prediksi {cls_name} (Akurasi {cls_acc})")
+                    st.markdown(f"### Kategori: {pred_cls}")
+                    st.caption(f"Pembanding — Linear SVM: **{pred_svm_lbl}** | Naive Bayes: **{pred_gnb_lbl}**")
 
             m1, m2, m3 = st.columns(3)
             m1.metric("Estimasi Total / Bulan", fmt_rp(total_user))
