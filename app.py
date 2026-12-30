@@ -1,6 +1,8 @@
 """
-Aplikasi Web Streamlit: DIY Student Expense Cluster (Desain Dashboard Sidebar + Emerald Slate)
-Pengelompokan Pola Pengeluaran Bulanan Mahasiswa DIY (K-Means, acuan SBHM 2024)
+Aplikasi Web Streamlit: Peta Biaya Mahasiswa DIY
+Dual Method:
+  1. Unsupervised Learning — K-Means Clustering (8 pos biaya SBHM DIY 2024)
+  2. Supervised Learning   — Gaussian Naive Bayes vs Linear SVM OvO (3 pos utama, split 80:20)
 
 Deploy di Streamlit Community Cloud: GitHub -> https://share.streamlit.io/
 """
@@ -18,6 +20,13 @@ if str(SRC_DIR) not in sys.path:
 from preprocessing import FITUR_COLS, LABEL_KOMPONEN, load_and_clean, scale_features
 from clustering import fit_kmeans, sq_euclidean
 from evaluation import davies_bouldin_score, silhouette_score
+from classification import (
+    CLS_LABELS,
+    predict_gnb,
+    predict_svm_ovo,
+    train_and_evaluate,
+    transform_scaler,
+)
 
 st.set_page_config(
     page_title="Peta Biaya Mahasiswa DIY",
@@ -26,7 +35,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Tema visual berbeda: Emerald/Teal Accent + Deep Slate Card + sembunyikan +/- & hint Enter
+# Tema visual: Emerald/Teal Accent + Deep Slate Card + sembunyikan +/- & hint Enter
 st.markdown(
     """
     <style>
@@ -168,7 +177,7 @@ def render_kpi(label: str, value: str):
 
 
 @st.cache_data
-def train_model():
+def train_all_models():
     csv_path = ROOT_DIR / "dataset" / "dataset_sintetis_pengeluaran_mahasiswa_diy_2024_1000.csv"
     rows, _, _ = load_and_clean(csv_path)
     X_scaled, means, stds = scale_features(rows)
@@ -180,7 +189,6 @@ def train_model():
     for r, lbl in zip(rows, labels):
         r["cluster"] = lbl
 
-    # Urutkan Cluster 0 = terendah, Cluster 1 = menengah, Cluster 2 = tertinggi
     cluster_means = {
         c: sum(r["total_pengeluaran_rp"] for r in rows if r["cluster"] == c)
         / sum(1 for r in rows if r["cluster"] == c)
@@ -210,6 +218,8 @@ def train_model():
         for r in rows
     ]
 
+    cls_res = train_and_evaluate(csv_path)
+
     return {
         "n_data": len(rows),
         "means": means,
@@ -220,22 +230,21 @@ def train_model():
         "inertia": inertia,
         "profiles": profiles,
         "scatter_rows": scatter_rows,
+        "cls": cls_res,
     }
 
 
-MODEL = train_model()
-
-
-# ============================================================
-# SIDEBAR NAVIGASI (BEDA DARI MODEL 2 HALAMAN TOMBOL TENGAH)
-# ============================================================
+MODEL = train_all_models()
+CLS = MODEL["cls"]
+# SIDEBAR NAVIGASI ============================================================
 with st.sidebar:
     st.markdown("### 📊 Peta Biaya DIY")
-    st.caption("K-Means Clustering · Acuan SBHM 2024")
+    st.caption("Dual Method ML · Acuan SBHM 2024")
     menu = st.radio(
         "Navigasi",
         [
             "Cek Cluster Saya",
+            "Klasifikasi (GNB vs SVM)",
             "Ringkasan Model",
             "Tentang Data",
         ],
@@ -244,23 +253,20 @@ with st.sidebar:
     st.divider()
     st.caption(
         f"**Dataset:** {MODEL['n_data']} data sintetis\n\n"
-        f"**Algoritma:** K-Means (`k = 3`)\n\n"
+        f"**Unsupervised:** K-Means (`k = 3`)\n\n"
+        f"**Supervised:** Naive Bayes & SVM\n\n"
         f"**Acuan:** {fmt_rp(SBHM_MEAN)}/bln"
     )
     st.caption("Catatan: Proyek pembelajaran Machine Learning berbasis statistik agregat SBHM DIY 2024.")
-
-
-# ============================================================
 # HERO HEADER + KPI STRIP
-# ============================================================
 st.markdown(
     """
     <div class="hero-box">
-        <div class="hero-tag">UNSUPERVISED LEARNING · K-MEANS CLUSTERING</div>
+        <div class="hero-tag">DUAL METHOD ML · K-MEANS &amp; GNB vs LINEAR SVM</div>
         <div class="hero-title">Peta Pola Pengeluaran Mahasiswa DIY</div>
         <p class="hero-sub">
-            Kenali posisi pola biaya hidup bulanan Anda terhadap 1.000 profil mahasiswa Yogyakarta
-            berdasarkan kalibrasi 8 komponen SBHM DIY 2024.
+            Analisis pengeluaran bulanan mahasiswa Yogyakarta menggunakan dua pendekatan Machine Learning:
+            <strong>Unsupervised (K-Means Clustering)</strong> dan <strong>Supervised (Gaussian Naive Bayes vs Linear SVM)</strong>.
         </p>
     </div>
     """,
@@ -269,18 +275,14 @@ st.markdown(
 
 k1, k2, k3, k4 = st.columns(4)
 with k1:
-    render_kpi("Algoritma", "K-Means (k=3)")
+    render_kpi("K-Means Silhouette", f"{MODEL['silhouette']:.4f}".replace(".", ","))
 with k2:
-    render_kpi("Komponen", "8 Pos Biaya")
+    render_kpi("Akurasi Naive Bayes", f"{CLS['gnb_metrics']['accuracy']*100:.2f}%".replace(".", ","))
 with k3:
-    render_kpi("Silhouette (k=3)", f"{MODEL['silhouette']:.4f}".replace(".", ","))
+    render_kpi("Akurasi Linear SVM", f"{CLS['svm_metrics']['accuracy']*100:.2f}%".replace(".", ","))
 with k4:
     render_kpi("Acuan SBHM 2024", fmt_rp(SBHM_MEAN))
-
-
-# ============================================================
-# MENU 1: CEK CLUSTER SAYA (FORM 3 KARTU A/B/C + HASIL TAB)
-# ============================================================
+# MENU 1: CEK CLUSTER SAYA (FORM 3 KARTU A/B/C + HASIL TAB) ============================================================
 if menu == "Cek Cluster Saya":
     st.subheader("Lengkapi Profil Pengeluaran Bulanan")
     col_a, col_b = st.columns(2)
@@ -443,6 +445,17 @@ if menu == "Cek Cluster Saya":
                 range(3),
                 key=lambda j: sq_euclidean(x_scaled, MODEL["centers"][j]),
             )
+
+            # Prediksi juga dengan model Supervised (3 fitur utama)
+            x3 = [
+                mapped_inputs["makan_minum_rp"],
+                mapped_inputs["lifestyle_rp"],
+                mapped_inputs["sewa_tempat_tinggal_rp"],
+            ]
+            x3_scaled = transform_scaler(x3, CLS["means"], CLS["stds"])
+            pred_gnb_lbl = CLS_LABELS[predict_gnb(CLS["gnb_model"], x3_scaled)]
+            pred_svm_lbl = CLS_LABELS[predict_svm_ovo(CLS["svm_model"], x3_scaled)]
+
             total_user = sum(x_raw)
             selisih_sbhm = total_user - SBHM_MEAN
             sisa_uang = float(pemasukan_rp) - total_user
@@ -451,17 +464,15 @@ if menu == "Cek Cluster Saya":
             judul_periode = f" — {label_periode.strip()}" if label_periode.strip() else ""
             st.markdown(
                 f'<span class="cluster-pill" style="background:{badge_color};">'
-                f'Cluster {pred_cluster} · {label_cluster}{judul_periode}</span>',
+                f'K-Means: Cluster {pred_cluster} · {label_cluster}{judul_periode}</span>',
                 unsafe_allow_html=True,
             )
 
-            r1, r2, r3 = st.columns(3)
+            r1, r2, r3, r4 = st.columns(4)
             r1.metric("Estimasi Total / Bulan", fmt_rp(total_user))
-            r2.metric("Rata-rata Cluster", fmt_rp(MODEL["profiles"][pred_cluster]["mean_total"]))
-            r3.metric(
-                "Selisih vs SBHM 2024",
-                f"{'+' if selisih_sbhm >= 0 else '-'}{fmt_rp(abs(selisih_sbhm))}",
-            )
+            r2.metric("Selisih vs SBHM 2024", f"{'+' if selisih_sbhm >= 0 else '-'}{fmt_rp(abs(selisih_sbhm))}")
+            r3.metric("Klasifikasi Naive Bayes", pred_gnb_lbl)
+            r4.metric("Klasifikasi Linear SVM", pred_svm_lbl)
 
             if sisa_uang >= 0:
                 st.success(f"Estimasi **sisa uang saku**: **{fmt_rp(sisa_uang)}** / bulan dari pemasukan {fmt_rp(pemasukan_rp)}.")
@@ -514,11 +525,72 @@ if menu == "Cek Cluster Saya":
                     ],
                 })
                 st.dataframe(tabel_df, hide_index=True, use_container_width=True)
+# MENU 2: KLASIFIKASI (GAUSSIAN NAIVE BAYES vs LINEAR SVM) ============================================================
+elif menu == "Klasifikasi (GNB vs SVM)":
+    st.subheader("Supervised Learning: Gaussian Naive Bayes vs Linear SVM (OvO)")
+    st.write(
+        "Pengujian klasifikasi menggunakan **3 fitur pengeluaran terbesar** "
+        "(*Makan & Minum*, *Gaya Hidup & Hiburan*, *Sewa Kos / Kontrakan*) untuk menghindari *data leakage* "
+        "terhadap label kategori **`Rendah` (<Rp2,6 jt)**, **`Sedang` (Rp2,6–3,2 jt)**, dan **`Tinggi` (>Rp3,2 jt)**. "
+        f"Pembagian data: **Stratified Train/Test 80:20** (`Train = {CLS['n_train']}`, `Test = {CLS['n_test']}`)."
+    )
 
+    gm = CLS["gnb_metrics"]
+    sm = CLS["svm_metrics"]
 
-# ============================================================
-# MENU 2: RINGKASAN MODEL & SEBARAN CLUSTER
-# ============================================================
+    comp_df = pd.DataFrame({
+        "Metrik": ["Accuracy", "Macro Precision", "Macro Recall", "Macro F1-Score"],
+        "Gaussian Naive Bayes": [
+            f"{gm['accuracy']*100:.2f}%",
+            f"{gm['macro_precision']:.4f}",
+            f"{gm['macro_recall']:.4f}",
+            f"{gm['macro_f1']:.4f}",
+        ],
+        "Linear SVM (OvO)": [
+            f"{sm['accuracy']*100:.2f}%",
+            f"{sm['macro_precision']:.4f}",
+            f"{sm['macro_recall']:.4f}",
+            f"{sm['macro_f1']:.4f}",
+        ],
+    })
+    st.dataframe(comp_df, hide_index=True, use_container_width=True)
+
+    chart_comp = pd.DataFrame({
+        "Gaussian Naive Bayes": [gm["accuracy"], gm["macro_precision"], gm["macro_recall"], gm["macro_f1"]],
+        "Linear SVM (OvO)": [sm["accuracy"], sm["macro_precision"], sm["macro_recall"], sm["macro_f1"]],
+    }, index=["Accuracy", "Macro Precision", "Macro Recall", "Macro F1"])
+    st.bar_chart(chart_comp, stack=False)
+
+    st.subheader("Confusion Matrix (Data Testing, n = 201)")
+    cm_col1, cm_col2 = st.columns(2)
+    with cm_col1:
+        st.markdown("**Gaussian Naive Bayes**")
+        st.dataframe(
+            pd.DataFrame(
+                gm["confusion_matrix"],
+                index=[f"Aktual: {l}" for l in CLS_LABELS],
+                columns=[f"Pred: {l}" for l in CLS_LABELS],
+            ),
+            use_container_width=True,
+        )
+    with cm_col2:
+        st.markdown("**Linear SVM (One-vs-One)**")
+        st.dataframe(
+            pd.DataFrame(
+                sm["confusion_matrix"],
+                index=[f"Aktual: {l}" for l in CLS_LABELS],
+                columns=[f"Pred: {l}" for l in CLS_LABELS],
+            ),
+            use_container_width=True,
+        )
+
+    st.success(
+        "**Kesimpulan Evaluasi:** Linear SVM (OvO) unggul pada seluruh metrik "
+        f"(**Accuracy {sm['accuracy']*100:.2f}%**, **Macro F1 {sm['macro_f1']:.4f}**) "
+        f"dibanding Gaussian Naive Bayes (**Accuracy {gm['accuracy']*100:.2f}%**, **Macro F1 {gm['macro_f1']:.4f}**), "
+        "dan **0 kesalahan ekstrem** antara kelas Rendah dan Tinggi."
+    )
+# MENU 3: RINGKASAN MODEL K-MEANS ============================================================
 elif menu == "Ringkasan Model":
     st.subheader("Profil 3 Cluster K-Means (k = 3)")
     cols_prof = st.columns(3)
@@ -543,7 +615,7 @@ elif menu == "Ringkasan Model":
         color="Kelompok",
     )
 
-    st.subheader("Evaluasi Internal Model")
+    st.subheader("Evaluasi Internal K-Means")
     e1, e2, e3 = st.columns(3)
     e1.metric("Silhouette Score (k=3)", f"{MODEL['silhouette']:.4f}".replace(".", ","))
     e2.metric("Davies-Bouldin Index", f"{MODEL['db']:.4f}".replace(".", ","))
@@ -552,11 +624,7 @@ elif menu == "Ringkasan Model":
         "Pada pengujian k = 2 s.d. 8, Silhouette tertinggi tercatat pada k = 2 (0,2475). "
         "k = 3 dipilih agar profil mudah diinterpretasikan sebagai segmen Rendah, Menengah, dan Tinggi."
     )
-
-
-# ============================================================
-# MENU 3: TENTANG DATA
-# ============================================================
+# MENU 4: TENTANG DATA ============================================================
 else:
     st.subheader("Sumber & Kalibrasi Dataset (SBHM DIY 2024)")
     st.write(
@@ -573,6 +641,8 @@ else:
     })
     st.dataframe(sbhm_rows, hide_index=True, use_container_width=True)
     st.info(
-        "Catatan metodologis: Karena K-Means adalah *unsupervised learning* tanpa label target, "
-        "seluruh 1.000 data dipakai untuk membentuk centroid cluster tanpa pembagian train/test set."
+        "Catatan metodologis:\n"
+        "- Pada **K-Means (Unsupervised)**, seluruh 1.000 data dipakai tanpa *train/test split* karena tidak ada label target.\n"
+        "- Pada **Gaussian Naive Bayes vs Linear SVM (Supervised)**, data dibagi *Stratified* 80:20 (`799 train / 201 test`) "
+        "dan memakai 3 fitur utama agar bebas *data leakage*."
     )
