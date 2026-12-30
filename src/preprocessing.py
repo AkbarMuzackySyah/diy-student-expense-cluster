@@ -18,12 +18,12 @@ FITUR_COLS = [
 
 LABEL_KOMPONEN = {
     "makan_minum_rp": "Makan & Minum",
-    "lifestyle_rp": "Lifestyle",
-    "sewa_tempat_tinggal_rp": "Sewa Hunian",
+    "lifestyle_rp": "Gaya Hidup & Hiburan",
+    "sewa_tempat_tinggal_rp": "Sewa Kos / Kontrakan",
     "lainnya_rp": "Lainnya",
     "transportasi_rp": "Transportasi",
-    "shopping_goods_rp": "Shopping Goods",
-    "komunikasi_rp": "Komunikasi",
+    "shopping_goods_rp": "Belanja Barang",
+    "komunikasi_rp": "Pulsa & Internet",
     "kesehatan_rp": "Kesehatan",
 }
 
